@@ -84,7 +84,8 @@ int aegis_certificate_info(const char *path) {
    int n = i2d_PUBKEY(p, NULL); unsigned char *der = n > 0 ? OPENSSL_malloc((size_t)n) : NULL, *q = der; unsigned char h[32]; int i;
    if (der && i2d_PUBKEY(p, &q) == n && aegis_sha256(der, (size_t)n, h) == 0) {
      for (i=0;i<32;++i) (void)printf("%02x",h[i]);
-     puts("  SHA-256 public-key fingerprint");
+     putchar('\n');
+     puts("SHA-256 public-key fingerprint");
      puts("Certificate: valid self-signed Ed25519 (pin fingerprint out-of-band)");
      rc = 0;
    }
