@@ -25,5 +25,7 @@ int main(int ac,char**av){
  else if(!strcmp(c,"verify")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_verify_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
  else if(!strcmp(c,"security-check")&&ac==3)r=aegis_security_check(av[2]);
  else{help();r=64;}
- if(r==1)fprintf(stderr,"AEGIS: operation failed\n");free(d);return r;
+ if(r==1)fprintf(stderr,"AEGIS: operation failed\n");
+ free(d);
+ return r;
 }
