@@ -16,24 +16,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag }}
-      - name: Require production signing key
+      - name: Require production signing key and pinned identity
         env:
           KEY: ${{ secrets.AEGIS_ED25519_PRIVATE_KEY }}
+          EXPECTED: ${{ secrets.AEGIS_ED25519_EXPECTED_SHA256 }}
         run: |
           test -n "$KEY" || { echo "Missing AEGIS_ED25519_PRIVATE_KEY production secret" >&2; exit 1; }
+          test -n "$EXPECTED" || { echo "Missing AEGIS_ED25519_EXPECTED_SHA256 production secret" >&2; exit 1; }
+          printf '%s' "$EXPECTED" | grep -Eq '^[0-9a-fA-F]{64}$' || { echo "Expected fingerprint must be 64 hex characters" >&2; exit 1; }
           umask 077
           printf '%s' "$KEY" > "$RUNNER_TEMP/key.pem"
           chmod 600 "$RUNNER_TEMP/key.pem"
       - run: sudo apt-get update && sudo apt-get install -y build-essential libssl-dev
       - run: make clean all test
-      - name: Build release and sign manifest with production identity
+      - name: Build release and sign manifest with pinned production identity
         env:
           KEYFILE: ${{ runner.temp }}/key.pem
+          EXPECTED: ${{ secrets.AEGIS_ED25519_EXPECTED_SHA256 }}
         run: |
           mkdir -p release
           cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect release/
           openssl pkey -in "$KEYFILE" -pubout -out release/public-key.pem
           build/aegis cert-create "$KEYFILE" release/signing-cert.pem
+          ACTUAL="$(build/aegis cert-info release/signing-cert.pem | sed -n '1p')"
+          test "$ACTUAL" = "$(printf '%s' "$EXPECTED" | tr '[:upper:]' '[:lower:]')" || { echo "Production key fingerprint does not match configured identity" >&2; exit 1; }
           python3 - <<'PY'
           import hashlib,json,os
           artifacts=[]
@@ -48,7 +54,6 @@ jobs:
           PY
           build/aegis sign release/manifest.json "$KEYFILE" release/manifest.sig
           build/aegis verify release/manifest.json release/signing-cert.pem release/manifest.sig
-          build/aegis cert-info release/signing-cert.pem
           cat > release/RELEASE-VERIFICATION.md <<'EOF'
           # Release verification
           1. Verify the signing certificate's SHA-256 public-key fingerprint against the independently distributed production fingerprint.
