@@ -1,0 +1,6 @@
+/build/
+*.o
+*.pem
+*.key
+*.sig
+*.aegis
