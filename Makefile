@@ -1,5 +1,5 @@
 CC ?= cc
-CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror
 CPPFLAGS += -Iinclude
 LDLIBS += -lcrypto
 SRC = src/main.c src/core/io.c src/crypto/crypto.c src/encryption/encryption.c src/signing/signing.c src/verification/verification.c src/api/api.c src/security/security.c

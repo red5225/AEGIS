@@ -14,7 +14,9 @@ static unsigned g32(const unsigned char*p){return ((unsigned)p[0]<<24)|((unsigne
 int aegis_encrypt_file(const char *in,const char *out,const char *pw){
  unsigned char *d=NULL,*b=NULL,k[32]={0};size_t n=0,z=0;int l=0,f=0,r=-1;EVP_CIPHER_CTX*c=NULL;
  if(aegis_read_file(in,&d,&n)||n>AEGIS_MAX_FILE-H-T)goto done;
- z=H+n+T;b=calloc(z,1);if(!b)goto done;
+ z=H+n+T;
+ b=calloc(z,1);
+ if(!b)goto done;
  memcpy(b,"AEGISENC",8);b[9]=1;b[11]=1;b[13]=1;p32(b+16,32768);p32(b+20,8);p32(b+24,1);
  if(aegis_random(b+28,16)||aegis_random(b+44,12)||aegis_derive_key(pw,b+28,k))goto done;
  c=EVP_CIPHER_CTX_new();if(!c)goto done;
