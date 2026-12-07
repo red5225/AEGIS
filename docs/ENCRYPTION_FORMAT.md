@@ -1,0 +1,2 @@
+# AEGISENC v1
+52-byte big-endian header then ciphertext and 16-byte GCM tag. Offsets: 0..7 magic AEGISENC; 8..9 version 1; 10..11 cipher ID 1 (AES-256-GCM); 12..13 KDF ID 1 (scrypt); 14..15 reserved zero; 16..19 N=32768; 20..23 r=8; 24..27 p=1; 28..43 random salt; 44..51 random 8-byte nonce prefix. The 12-byte GCM nonce is that prefix followed by four zero bytes. Entire header is AAD. Authentication succeeds before plaintext is written. Fixed KDF parameters and identifiers are strictly validated. 64 MiB maximum input.
