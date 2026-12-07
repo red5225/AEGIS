@@ -5,8 +5,10 @@
 #include <openssl/pem.h>
 #include <openssl/x509.h>
 #include <openssl/crypto.h>
+#include <openssl/err.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int write_bio_exclusive(const char *path, BIO *bio, int private_file) {
@@ -30,7 +32,10 @@ int aegis_public_key_id(const char *path, char out[65]) {
  for (i = 0; i < 32; ++i) (void)snprintf(out + i * 2, 3, "%02x", h[i]);
  out[64] = '\0'; rc = 0;
 done:
- if (der) OPENSSL_free(der); if (p) EVP_PKEY_free(p); if (f) fclose(f); return rc;
+ if (der) OPENSSL_free(der);
+ if (p) EVP_PKEY_free(p);
+ if (f) fclose(f);
+ return rc;
 }
 int aegis_keygen(const char *priv_path, const char *pub_path) {
  EVP_PKEY_CTX *ctx = NULL; EVP_PKEY *p = NULL; BIO *priv = NULL, *pub = NULL; int rc = -1;
@@ -43,7 +48,11 @@ int aegis_keygen(const char *priv_path, const char *pub_path) {
  if (write_bio_exclusive(pub_path, pub, 0)) { unlink(priv_path); goto done; }
  rc = 0;
 done:
- if (priv) BIO_free(priv); if (pub) BIO_free(pub); if (p) EVP_PKEY_free(p); if (ctx) EVP_PKEY_CTX_free(ctx); return rc;
+ if (priv) BIO_free(priv);
+ if (pub) BIO_free(pub);
+ if (p) EVP_PKEY_free(p);
+ if (ctx) EVP_PKEY_CTX_free(ctx);
+ return rc;
 }
 int aegis_certificate_create(const char *key_path, const char *cert_path) {
  FILE *f = NULL; EVP_PKEY *p = NULL; X509 *x = NULL; X509_NAME *name; BIO *out = NULL; int rc = -1;
@@ -59,10 +68,14 @@ int aegis_certificate_create(const char *key_path, const char *cert_path) {
      X509_set_issuer_name(x, name) != 1 || X509_sign(x, p, NULL) <= 0 || PEM_write_bio_X509(out, x) != 1) goto done;
  rc = write_bio_exclusive(cert_path, out, 0);
 done:
- if (f) fclose(f); if (out) BIO_free(out); if (x) X509_free(x); if (p) EVP_PKEY_free(p); return rc;
+ if (f) fclose(f);
+ if (out) BIO_free(out);
+ if (x) X509_free(x);
+ if (p) EVP_PKEY_free(p);
+ return rc;
 }
 int aegis_certificate_info(const char *path) {
- FILE *f; X509 *x; EVP_PKEY *p; char id[65]; int rc = -1;
+ FILE *f; X509 *x; EVP_PKEY *p; int rc = -1;
  if (!path || !(f = fopen(path, "rb"))) return -1;
  x = PEM_read_X509(f, NULL, NULL, NULL); fclose(f); if (!x) return -1;
  p = X509_get_pubkey(x);
@@ -76,5 +89,7 @@ int aegis_certificate_info(const char *path) {
    }
    if (der) OPENSSL_free(der);
  }
- if (p) EVP_PKEY_free(p); X509_free(x); return rc;
+ if (p) EVP_PKEY_free(p);
+ X509_free(x);
+ return rc;
 }

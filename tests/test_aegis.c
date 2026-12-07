@@ -20,11 +20,12 @@ int main(void){
  if(aegis_keygen("build/test-private.pem","build/test-public.pem"))return 1;
  if(aegis_certificate_create("build/test-private.pem","build/test-cert.pem"))return 1;
  if(aegis_public_key_id("build/test-cert.pem",fingerprint)||strlen(fingerprint)!=64)return 1;
+ if(aegis_certificate_info("build/test-cert.pem"))return 1;
  if(aegis_sign_file("build/plain","build/test-private.pem","build/test.sig"))return 1;
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig"))return 1;
  if(aegis_verify_file("build/recovered","build/test-cert.pem","build/test.sig")==0)return 1;
  f=fopen("build/test.sig","r+b");if(!f)return 1;if(fputc(0,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig")==0)return 1;
- puts("PASS SHA-256 vector; AES-GCM roundtrip; wrong password; ciphertext tamper; Ed25519 keygen; X.509 certificate; signature verification; signature tamper");
+ puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; X.509 certificate; fingerprint; signature/tamper verification");
  return 0;
 }
