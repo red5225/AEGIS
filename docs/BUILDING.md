@@ -1,8 +1,16 @@
 # Building AEGIS
 ## Linux
-Install a C11 compiler, Make and OpenSSL development headers/library, then run `./build.sh --test`.
+Install a C11 compiler, Make and OpenSSL 3 development headers/library, then run `./build.sh --test`.
 
 ## macOS Monterey Intel
-The project uses OpenSSL 3 EVP for AES-GCM, scrypt, SHA-256 and Ed25519. No Homebrew is required on the user's Mac when using the packaged Intel release from the GitHub Actions `macos-intel-monterey` artifact. Extract the archive and run `./aegis-macos/bin/aegis info`. The package includes its OpenSSL runtime library. For local source builds, provide OpenSSL 3 headers and library paths using `CPPFLAGS`, `LDFLAGS` and `LDLIBS`; the source does not silently substitute Apple's different crypto implementation.
+The dedicated GitHub Actions workflow builds an x86_64 package targeting macOS 12.0. It downloads OpenSSL 3.5.10 source from the upstream release and verifies its SHA-256 digest before compiling it as a static library with the Monterey deployment target. AEGIS is then statically linked to libcrypto, so the resulting archive does not require Homebrew or a separately installed OpenSSL on your Mac.
 
-To build locally when OpenSSL 3 is already installed: `make clean all test`. The CI Intel package targets x86_64 and sets the deployment target to macOS 12.0. It is not notarized because the project has no Apple Developer ID; macOS Gatekeeper may require the user to approve or remove quarantine from the downloaded archive after verifying its published checksum/signature.
+Download the `AEGIS-macos-monterey-intel` artifact from the successful Actions run, extract it, and run:
+```sh
+cd aegis-macos
+./bin/aegis info
+```
+The package includes the OpenSSL license. It is ad-hoc signed, not notarized because the project has no Apple Developer ID; Gatekeeper may require approval for software downloaded from the internet. Verify the archive SHA-256 and the AEGIS production signing identity before use.
+
+## Local source build
+For a local source build, provide OpenSSL 3 headers and library paths using `CPPFLAGS`, `LDFLAGS` and `LDLIBS`; no automatic insecure fallback is used.

@@ -10,29 +10,41 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependency on hosted runner
-        run: brew install openssl@3
-      - name: Build and test for Intel macOS 12+
+      - name: Fetch and verify OpenSSL LTS source
         run: |
-          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
+          OPENSSL_VERSION=3.5.10
+          OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+          curl --fail --location --retry 3 "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz" -o "$RUNNER_TEMP/openssl.tar.gz"
+          echo "$OPENSSL_SHA256  $RUNNER_TEMP/openssl.tar.gz" | shasum -a 256 --check
+          tar -xzf "$RUNNER_TEMP/openssl.tar.gz" -C "$RUNNER_TEMP"
+      - name: Build static OpenSSL for Monterey
+        run: |
+          cd "$RUNNER_TEMP/openssl-3.5.10"
+          export MACOSX_DEPLOYMENT_TARGET=12.0
+          export CFLAGS="-O2 -mmacosx-version-min=12.0"
+          ./Configure darwin64-x86_64-cc no-shared no-tests no-legacy --prefix="$RUNNER_TEMP/openssl" --openssldir="$RUNNER_TEMP/openssl/ssl" -mmacosx-version-min=12.0
+          make -j2
+          make install_sw
+      - name: Build and test AEGIS for Intel macOS 12+
+        run: |
+          OPENSSL_PREFIX="$RUNNER_TEMP/openssl"
           make clean
-          make all test CC=clang CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror -I$OPENSSL_PREFIX/include" LDFLAGS="-arch x86_64 -mmacosx-version-min=12.0 -L$OPENSSL_PREFIX/lib" LDLIBS="-lcrypto"
-      - name: Assemble portable package
+          make all test CC=clang CPPFLAGS="-Iinclude -I$OPENSSL_PREFIX/include" CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror" LDFLAGS="-arch x86_64 -mmacosx-version-min=12.0 -L$OPENSSL_PREFIX/lib" LDLIBS="$OPENSSL_PREFIX/lib/libcrypto.a"
+      - name: Assemble self-contained Monterey Intel package
         run: |
-          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
-          mkdir -p package/aegis-macos/bin package/aegis-macos/lib
+          mkdir -p package/aegis-macos/bin
           cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect package/aegis-macos/bin/
-          cp "$OPENSSL_PREFIX/lib/libcrypto.3.dylib" package/aegis-macos/lib/
-          install_name_tool -id @rpath/libcrypto.3.dylib package/aegis-macos/lib/libcrypto.3.dylib
+          cp docs/BUILDING.md docs/TRUST_MODEL.md package/aegis-macos/
+          cp "$RUNNER_TEMP/openssl-3.5.10/LICENSE.txt" package/aegis-macos/OPENSSL-LICENSE.txt
           for f in package/aegis-macos/bin/aegis package/aegis-macos/bin/aegis-sign package/aegis-macos/bin/aegis-verify package/aegis-macos/bin/aegis-encrypt package/aegis-macos/bin/aegis-inspect; do
-            install_name_tool -change "$OPENSSL_PREFIX/lib/libcrypto.3.dylib" @executable_path/../lib/libcrypto.3.dylib "$f" || true
+            lipo -info "$f" | grep -q 'x86_64'
             codesign --force --sign - "$f"
           done
-          cp docs/BUILDING.md docs/TRUST_MODEL.md package/aegis-macos/
           cat > package/aegis-macos/README.txt <<'EOF'
-          AEGIS for macOS Monterey Intel (x86_64)
+          AEGIS for macOS Monterey Intel (x86_64, minimum macOS 12.0)
           Run: ./bin/aegis info
-          The package includes lib/libcrypto.3.dylib. No Homebrew installation is required on the target Mac.
+          This package statically links the verified OpenSSL 3.5.10 libcrypto library.
+          No Homebrew or separately installed OpenSSL is required on the target Mac.
           This build is ad-hoc signed, not notarized. Verify release checksums and signing identity before use.
           EOF
           tar -czf AEGIS-macos-monterey-intel.tar.gz -C package aegis-macos
