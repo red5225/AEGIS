@@ -79,12 +79,13 @@ int aegis_certificate_info(const char *path) {
  if (!path || !(f = fopen(path, "rb"))) return -1;
  x = PEM_read_X509(f, NULL, NULL, NULL); fclose(f); if (!x) return -1;
  p = X509_get_pubkey(x);
- if (p && EVP_PKEY_id(p) == EVP_PKEY_ED25519 && X509_verify(x, p) == 1) {
+ if (p && EVP_PKEY_id(p) == EVP_PKEY_ED25519 && X509_verify(x, p) == 1 &&
+     X509_cmp_current_time(X509_get0_notBefore(x)) < 0 && X509_cmp_current_time(X509_get0_notAfter(x)) > 0) {
    int n = i2d_PUBKEY(p, NULL); unsigned char *der = n > 0 ? OPENSSL_malloc((size_t)n) : NULL, *q = der; unsigned char h[32]; int i;
    if (der && i2d_PUBKEY(p, &q) == n && aegis_sha256(der, (size_t)n, h) == 0) {
      for (i=0;i<32;++i) (void)printf("%02x",h[i]);
      puts("  SHA-256 public-key fingerprint");
-     puts("Certificate: self-signed Ed25519 (verify signature, then pin this fingerprint out-of-band)");
+     puts("Certificate: valid self-signed Ed25519 (pin fingerprint out-of-band)");
      rc = 0;
    }
    if (der) OPENSSL_free(der);

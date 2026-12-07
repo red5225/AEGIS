@@ -7,26 +7,25 @@ permissions:
   contents: read
 jobs:
   macos-intel-monterey:
-    runs-on: macos-13
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependency on hosted runner
         run: brew install openssl@3
       - name: Build and test for Intel macOS 12+
-        env:
-          OPENSSL_PREFIX: /usr/local/opt/openssl@3
-          MACOSX_DEPLOYMENT_TARGET: "12.0"
         run: |
+          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
           make clean
-          make all test CC=clang CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror -I/usr/local/opt/openssl@3/include" LDFLAGS="-arch x86_64 -mmacosx-version-min=12.0 -L/usr/local/opt/openssl@3/lib" LDLIBS="-lcrypto"
+          make all test CC=clang CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror -I$OPENSSL_PREFIX/include" LDFLAGS="-arch x86_64 -mmacosx-version-min=12.0 -L$OPENSSL_PREFIX/lib" LDLIBS="-lcrypto"
       - name: Assemble portable package
         run: |
+          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
           mkdir -p package/aegis-macos/bin package/aegis-macos/lib
           cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect package/aegis-macos/bin/
-          cp /usr/local/opt/openssl@3/lib/libcrypto.3.dylib package/aegis-macos/lib/
+          cp "$OPENSSL_PREFIX/lib/libcrypto.3.dylib" package/aegis-macos/lib/
           install_name_tool -id @rpath/libcrypto.3.dylib package/aegis-macos/lib/libcrypto.3.dylib
           for f in package/aegis-macos/bin/aegis package/aegis-macos/bin/aegis-sign package/aegis-macos/bin/aegis-verify package/aegis-macos/bin/aegis-encrypt package/aegis-macos/bin/aegis-inspect; do
-            install_name_tool -change /usr/local/opt/openssl@3/lib/libcrypto.3.dylib @executable_path/../lib/libcrypto.3.dylib "$f" || true
+            install_name_tool -change "$OPENSSL_PREFIX/lib/libcrypto.3.dylib" @executable_path/../lib/libcrypto.3.dylib "$f" || true
             codesign --force --sign - "$f"
           done
           cp docs/BUILDING.md docs/TRUST_MODEL.md package/aegis-macos/

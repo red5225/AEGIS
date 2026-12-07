@@ -17,7 +17,9 @@ int aegis_verify_file(const char*i,const char*k,const char*s){
  f=fopen(k,"rb");if(!f)goto end;
  p=PEM_read_PUBKEY(f,NULL,NULL,NULL);
  if(!p){rewind(f);ERR_clear_error();x=PEM_read_X509(f,NULL,NULL,NULL);if(x){
-   if(X509_cmp_current_time(X509_get0_notBefore(x))>0||X509_cmp_current_time(X509_get0_notAfter(x))<0)goto end;
+   int nb=X509_cmp_current_time(X509_get0_notBefore(x));
+   int na=X509_cmp_current_time(X509_get0_notAfter(x));
+   if(nb>=0||na<=0)goto end;
    p=X509_get_pubkey(x);if(!p||X509_verify(x,p)!=1){if(p)EVP_PKEY_free(p);p=NULL;}
  }}
  fclose(f);f=NULL;
