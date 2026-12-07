@@ -1,0 +1,2 @@
+# Threat model and limitations
+Protects against ciphertext modification, wrong passwords, invalid detached signatures, and some unsafe file permissions. Assumes trustworthy OpenSSL, host OS, compiler, and key custody. Out of scope: compromised endpoints, memory scraping, rollback, secure deletion, certificate revocation, and denial of service beyond size limits. Limitations: unaudited; argv password exposure; 64 MiB limit; no streaming; API replay state external; no canonical JSON implementation; no complete release artifact manifest verifier. Do not use for production.
