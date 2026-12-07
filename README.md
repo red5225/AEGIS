@@ -1,26 +1,41 @@
 # AEGIS
-
-Experimental modular C11 security toolkit: AES-256-GCM encryption container, scrypt password KDF, Ed25519 detached signatures, SHA-256, API request signature verification, and basic file-permission checks.
-
-**Unaudited prototype. Do not use for production or high-value secrets.**
-
-## Requirements
-C11 compiler, Make, and OpenSSL 1.1.1+ development headers/library. OpenSSL is required on macOS Monterey; it is not supplied as a guaranteed development dependency by Command Line Tools.
+AEGIS is a modular C11 security toolkit built around reviewed OpenSSL EVP primitives and AEGIS-defined file formats. It is an engineering project and has not undergone an independent security audit. Do not rely on it as the sole protection for high-value data until it has been audited.
 
 ## Build
-Run ./build.sh --test or make clean all test.
+Requirements: C11 compiler, Make, OpenSSL 3 development headers and libcrypto.
+```sh
+./build.sh --test
+```
 
-## Usage
-- build/aegis info
-- build/aegis self-test
-- build/aegis hash FILE
-- build/aegis encrypt INPUT OUTPUT.aegis PASSWORD
-- build/aegis decrypt INPUT.aegis OUTPUT PASSWORD
-- build/aegis inspect FILE.aegis
-- build/aegis sign FILE PRIVATE.pem FILE.sig
-- build/aegis verify FILE PUBLIC.pem FILE.sig
-- build/aegis security-check FILE
+## Signing identity
+Create an Ed25519 key pair (files are created exclusively; the private key is mode 0600):
+```sh
+./build/aegis keygen aegis-private.pem aegis-public.pem
+./build/aegis cert-create aegis-private.pem aegis-identity.pem
+./build/aegis cert-info aegis-identity.pem
+```
+Record the 64-hex SHA-256 public-key fingerprint through a separate trusted channel. The self-signed X.509 certificate is not a CA trust chain; fingerprint pinning is required.
 
-Generate Ed25519 keys using OpenSSL genpkey -algorithm ED25519. Protect the private key and never commit it. The release workflow requires the protected GitHub environment secret AEGIS_ED25519_PRIVATE_KEY and fails if it is absent.
+Sign and verify a file:
+```sh
+./build/aegis sign release-manifest.json aegis-private.pem release-manifest.sig
+./build/aegis verify release-manifest.json aegis-identity.pem release-manifest.sig
+```
+AEGISSIG v1 embeds the signer fingerprint and rejects a different key or altered signature. Keep the private key offline and never commit it.
 
-Passwords currently appear in process arguments and may enter shell history. File size is limited to 64 MiB. See docs for formats and limitations.
+## Other commands
+```sh
+./build/aegis info
+./build/aegis self-test
+./build/aegis hash FILE
+./build/aegis encrypt INPUT OUTPUT.aegis PASSWORD
+./build/aegis decrypt INPUT.aegis OUTPUT PASSWORD
+./build/aegis inspect FILE.aegis
+./build/aegis security-check FILE
+```
+
+## macOS Monterey Intel
+A dedicated GitHub Actions workflow builds an x86_64 package targeting macOS 12.0 and bundles the OpenSSL runtime so Homebrew is not needed on the target Mac. Download the `AEGIS-macos-monterey-intel` artifact from the Actions run. It is ad-hoc signed, not notarized. See [docs/BUILDING.md](docs/BUILDING.md).
+
+## Trust and release signing
+Production release signing requires the protected Actions secrets `AEGIS_ED25519_PRIVATE_KEY` and `AEGIS_ED25519_EXPECTED_SHA256` in the `production-signing` environment. Missing or mismatched values fail the release workflow. Never put a production private key in the repository. See [docs/TRUST_MODEL.md](docs/TRUST_MODEL.md) and [docs/SIGNING_FORMAT.md](docs/SIGNING_FORMAT.md).

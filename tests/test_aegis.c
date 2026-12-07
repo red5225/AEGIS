@@ -6,8 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 int main(void){
- unsigned char h[32];const unsigned char a[]="abc";FILE*f;char b[32]={0},fingerprint[65];size_t got;int ch;
+ unsigned char h[32];const unsigned char a[]="abc";FILE*f;char b[32]={0},fingerprint[65],pubfingerprint[65];size_t got;int ch;struct stat st;
  static const unsigned char e[32]={0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad};
  if(aegis_sha256(a,3,h)||memcmp(h,e,32))return 1;
  f=fopen("build/plain","wb");if(!f)return 1;if(fwrite("test payload",1,12,f)!=12||fclose(f))return 1;
@@ -18,14 +19,18 @@ int main(void){
  f=fopen("build/data.aegis","r+b");if(!f)return 1;if(fseek(f,56,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,56,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_decrypt_file("build/data.aegis","build/tampered","pass")==0)return 1;
  if(aegis_keygen("build/test-private.pem","build/test-public.pem"))return 1;
+ if(aegis_keygen("build/test-private.pem","build/overwrite-public.pem")==0)return 1;
+ if(stat("build/test-private.pem",&st)||((st.st_mode&0777)!=0600))return 1;
  if(aegis_certificate_create("build/test-private.pem","build/test-cert.pem"))return 1;
- if(aegis_public_key_id("build/test-cert.pem",fingerprint)||strlen(fingerprint)!=64)return 1;
- if(aegis_certificate_info("build/test-cert.pem"))return 1;
+ if(aegis_public_key_id("build/test-cert.pem",fingerprint)||aegis_public_key_id("build/test-public.pem",pubfingerprint)||strcmp(fingerprint,pubfingerprint))return 1;
+ if(strlen(fingerprint)!=64||aegis_certificate_info("build/test-cert.pem"))return 1;
  if(aegis_sign_file("build/plain","build/test-private.pem","build/test.sig"))return 1;
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig"))return 1;
  if(aegis_verify_file("build/recovered","build/test-cert.pem","build/test.sig")==0)return 1;
+ if(aegis_keygen("build/other-private.pem","build/other-public.pem")||aegis_certificate_create("build/other-private.pem","build/other-cert.pem"))return 1;
+ if(aegis_verify_file("build/plain","build/other-cert.pem","build/test.sig")==0)return 1;
  f=fopen("build/test.sig","r+b");if(!f)return 1;if(fseek(f,44,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,44,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig")==0)return 1;
- puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; X.509 certificate; fingerprint-bound AEGISSIG envelope; signature tamper rejection");
+ puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; matching fingerprints; wrong-key and signature tamper rejection");
  return 0;
 }
