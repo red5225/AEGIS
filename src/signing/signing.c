@@ -24,6 +24,11 @@ int aegis_sign_file(const char*i,const char*k,const char*s){
  if(EVP_DigestSignInit(c,NULL,NULL,NULL,p)!=1||EVP_DigestSign(c,envelope+SIG_HEADER,&siglen,d,n)!=1||siglen!=64)goto end;
  rc=aegis_write_file(s,envelope,SIG_SIZE,1);
 end:
- if(f)fclose(f);if(c)EVP_MD_CTX_free(c);if(p)EVP_PKEY_free(p);if(der)OPENSSL_free(der);
- if(d){OPENSSL_cleanse(d,n);free(d);}if(envelope){OPENSSL_cleanse(envelope,SIG_SIZE);free(envelope);}return rc;
+ if(f)fclose(f);
+ if(c)EVP_MD_CTX_free(c);
+ if(p)EVP_PKEY_free(p);
+ if(der)OPENSSL_free(der);
+ if(d){OPENSSL_cleanse(d,n);free(d);}
+ if(envelope){OPENSSL_cleanse(envelope,SIG_SIZE);free(envelope);}
+ return rc;
 }

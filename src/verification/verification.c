@@ -29,5 +29,12 @@ int aegis_verify_file(const char*i,const char*k,const char*s){
  if(i2d_PUBKEY(p,&q)!=dn||EVP_Digest(der,(size_t)dn,h,&hn,EVP_sha256(),NULL)!=1||hn!=32||CRYPTO_memcmp(h,v+12,32)!=0)goto end;
  c=EVP_MD_CTX_new();if(c&&EVP_DigestVerifyInit(c,NULL,NULL,NULL,p)==1&&EVP_DigestVerify(c,v+SIG_HEADER,64,d,n)==1)r=0;
 end:
- if(f)fclose(f);if(c)EVP_MD_CTX_free(c);if(x)X509_free(x);if(p)EVP_PKEY_free(p);if(der)OPENSSL_free(der);free(d);free(v);return r;
+ if(f)fclose(f);
+ if(c)EVP_MD_CTX_free(c);
+ if(x)X509_free(x);
+ if(p)EVP_PKEY_free(p);
+ if(der)OPENSSL_free(der);
+ free(d);
+ free(v);
+ return r;
 }
