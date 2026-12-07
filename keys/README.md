@@ -1,0 +1,1 @@
+Never store or commit private keys here. Generate Ed25519 keys outside the repository and restrict file permissions. Configure GitHub environment production-signing and secret AEGIS_ED25519_PRIVATE_KEY for production release signing. Rotate keys by distributing the new public-key fingerprint through a trusted channel.
