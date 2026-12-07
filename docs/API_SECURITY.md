@@ -1,0 +1,2 @@
+# API security
+The API helper verifies Ed25519 over caller-supplied canonical bytes and enforces a timestamp skew window. Canonical bytes should bind protocol version, method, authority, path, query, selected headers, timestamp, nonce, and body SHA-256 using an unambiguous length-prefixed encoding. The library does not canonicalize HTTP or store nonces. Servers must atomically persist (key ID, nonce) in shared durable storage and reject duplicates. Multi-server replay defense requires coordinated shared state.
