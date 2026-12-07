@@ -1,0 +1,6 @@
+#ifndef AEGIS_API_H
+#define AEGIS_API_H
+#include <stddef.h>
+#include <stdint.h>
+int aegis_api_verify(const unsigned char *, size_t, const unsigned char *, size_t, const char *, uint64_t, uint64_t, uint64_t);
+#endif
