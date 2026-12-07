@@ -1,0 +1,17 @@
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libssl-dev
+      - run: make clean all test
+      - name: Reject committed PEM private keys
+        run: '! grep -RIlE -- "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----" . --exclude-dir=.git'
