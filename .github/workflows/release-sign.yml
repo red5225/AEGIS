@@ -20,31 +20,43 @@ jobs:
         env:
           KEY: ${{ secrets.AEGIS_ED25519_PRIVATE_KEY }}
         run: |
-          test -n "$KEY" || { echo "Missing AEGIS_ED25519_PRIVATE_KEY production secret"; exit 1; }
+          test -n "$KEY" || { echo "Missing AEGIS_ED25519_PRIVATE_KEY production secret" >&2; exit 1; }
+          umask 077
           printf '%s' "$KEY" > "$RUNNER_TEMP/key.pem"
           chmod 600 "$RUNNER_TEMP/key.pem"
       - run: sudo apt-get update && sudo apt-get install -y build-essential libssl-dev
       - run: make clean all test
-      - name: Build release and sign manifest
+      - name: Build release and sign manifest with production identity
         env:
           KEYFILE: ${{ runner.temp }}/key.pem
         run: |
           mkdir -p release
           cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect release/
           openssl pkey -in "$KEYFILE" -pubout -out release/public-key.pem
+          build/aegis cert-create "$KEYFILE" release/signing-cert.pem
           python3 - <<'PY'
           import hashlib,json,os
-          a=[]
-          for n in sorted(os.listdir('release')):
-            p='release/'+n
-            if os.path.isfile(p) and n not in ('manifest.json','manifest.sig'):
-              b=open(p,'rb').read(); a.append({'name':n,'sha256':hashlib.sha256(b).hexdigest(),'size':len(b)})
-          m={'format':'AEGIS-RELEASE','version':1,'commit':os.environ['GITHUB_SHA'],'artifacts':a}
-          open('release/manifest.json','w').write(json.dumps(m,sort_keys=True,separators=(',',':'))+'\n')
+          artifacts=[]
+          for name in sorted(os.listdir('release')):
+            path='release/'+name
+            if os.path.isfile(path) and name not in ('manifest.json','manifest.sig'):
+              data=open(path,'rb').read()
+              artifacts.append({'name':name,'sha256':hashlib.sha256(data).hexdigest(),'size':len(data)})
+          manifest={'format':'AEGIS-RELEASE','version':1,'commit':os.environ['GITHUB_SHA'],'artifacts':artifacts}
+          with open('release/manifest.json','w',encoding='utf-8',newline='\n') as f:
+            f.write(json.dumps(manifest,sort_keys=True,separators=(',',':'))+'\n')
           PY
           build/aegis sign release/manifest.json "$KEYFILE" release/manifest.sig
-          build/aegis verify release/manifest.json release/public-key.pem release/manifest.sig
-          echo "Verify detached manifest signature and compare artifact hashes before use." > release/RELEASE-VERIFICATION.md
+          build/aegis verify release/manifest.json release/signing-cert.pem release/manifest.sig
+          build/aegis cert-info release/signing-cert.pem
+          cat > release/RELEASE-VERIFICATION.md <<'EOF'
+          # Release verification
+          1. Verify the signing certificate's SHA-256 public-key fingerprint against the independently distributed production fingerprint.
+          2. Run: aegis verify manifest.json signing-cert.pem manifest.sig
+          3. Recompute SHA-256 for each artifact listed in manifest.json and compare the lowercase hex digest and exact byte size.
+          4. Reject missing, extra, renamed, or mismatched release artifacts.
+          A self-signed certificate is not a CA trust chain. Fingerprint pinning out-of-band is mandatory.
+          EOF
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${{ inputs.tag }}" release/* --verify-tag

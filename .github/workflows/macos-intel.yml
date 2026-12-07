@@ -1,0 +1,47 @@
+name: macOS Monterey Intel package
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos-intel-monterey:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependency on hosted runner
+        run: brew install openssl@3
+      - name: Build and test for Intel macOS 12+
+        env:
+          OPENSSL_PREFIX: /usr/local/opt/openssl@3
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+        run: |
+          make clean
+          make all test CC=clang CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror -I/usr/local/opt/openssl@3/include" LDFLAGS="-arch x86_64 -mmacosx-version-min=12.0 -L/usr/local/opt/openssl@3/lib" LDLIBS="-lcrypto"
+      - name: Assemble portable package
+        run: |
+          mkdir -p package/aegis-macos/bin package/aegis-macos/lib
+          cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect package/aegis-macos/bin/
+          cp /usr/local/opt/openssl@3/lib/libcrypto.3.dylib package/aegis-macos/lib/
+          install_name_tool -id @rpath/libcrypto.3.dylib package/aegis-macos/lib/libcrypto.3.dylib
+          for f in package/aegis-macos/bin/aegis package/aegis-macos/bin/aegis-sign package/aegis-macos/bin/aegis-verify package/aegis-macos/bin/aegis-encrypt package/aegis-macos/bin/aegis-inspect; do
+            install_name_tool -change /usr/local/opt/openssl@3/lib/libcrypto.3.dylib @executable_path/../lib/libcrypto.3.dylib "$f" || true
+            codesign --force --sign - "$f"
+          done
+          cp docs/BUILDING.md docs/TRUST_MODEL.md package/aegis-macos/
+          cat > package/aegis-macos/README.txt <<'EOF'
+          AEGIS for macOS Monterey Intel (x86_64)
+          Run: ./bin/aegis info
+          The package includes lib/libcrypto.3.dylib. No Homebrew installation is required on the target Mac.
+          This build is ad-hoc signed, not notarized. Verify release checksums and signing identity before use.
+          EOF
+          tar -czf AEGIS-macos-monterey-intel.tar.gz -C package aegis-macos
+          shasum -a 256 AEGIS-macos-monterey-intel.tar.gz > AEGIS-macos-monterey-intel.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AEGIS-macos-monterey-intel
+          path: |
+            AEGIS-macos-monterey-intel.tar.gz
+            AEGIS-macos-monterey-intel.tar.gz.sha256
+          if-no-files-found: error
