@@ -30,11 +30,14 @@ int main(void){
  if(strlen(fingerprint)!=64||aegis_certificate_info("build/test-cert.pem"))return 1;
  if(aegis_sign_file("build/plain","build/test-private.pem","build/test.sig"))return 1;
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig"))return 1;
+ if(aegis_verify_file_pinned("build/plain","build/test-cert.pem","build/test.sig",fingerprint))return 1;
+ if(aegis_verify_file_pinned("build/plain","build/test-cert.pem","build/test.sig","0000000000000000000000000000000000000000000000000000000000000000")==0)return 1;
+ if(aegis_verify_file_pinned("build/plain","build/test-cert.pem","build/test.sig","not-a-fingerprint")==0)return 1;
  if(aegis_verify_file("build/other-content","build/test-cert.pem","build/test.sig")==0)return 1;
  if(aegis_keygen("build/other-private.pem","build/other-public.pem")||aegis_certificate_create("build/other-private.pem","build/other-cert.pem"))return 1;
  if(aegis_verify_file("build/plain","build/other-cert.pem","build/test.sig")==0)return 1;
  f=fopen("build/test.sig","r+b");if(!f)return 1;if(fseek(f,44,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,44,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig")==0)return 1;
- puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; matching fingerprints; wrong-key and signature tamper rejection");
+ puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; matching fingerprints; pinned verification; wrong-key and signature tamper rejection");
  return 0;
 }

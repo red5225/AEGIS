@@ -19,9 +19,9 @@ Record the 64-hex SHA-256 public-key fingerprint through a separate trusted chan
 Sign and verify a file:
 ```sh
 ./build/aegis sign release-manifest.json aegis-private.pem release-manifest.sig
-./build/aegis verify release-manifest.json aegis-identity.pem release-manifest.sig
+./build/aegis verify release-manifest.json aegis-identity.pem release-manifest.sig EXPECTED_SHA256_FINGERPRINT
 ```
-AEGISSIG v1 embeds the signer fingerprint and rejects a different key or altered signature. Keep the private key offline and never commit it.
+AEGISSIG v1 embeds the signer fingerprint and rejects a different key or altered signature. The optional expected fingerprint argument enforces an out-of-band pin. Keep the private key offline and never commit it.
 
 ## Other commands
 ```sh
@@ -38,4 +38,4 @@ AEGISSIG v1 embeds the signer fingerprint and rejects a different key or altered
 A dedicated GitHub Actions workflow builds an x86_64 package targeting macOS 12.0 and bundles the OpenSSL runtime so Homebrew is not needed on the target Mac. Download the `AEGIS-macos-monterey-intel` artifact from the Actions run. It is ad-hoc signed, not notarized. See [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Trust and release signing
-Production release signing requires the protected Actions secrets `AEGIS_ED25519_PRIVATE_KEY` and `AEGIS_ED25519_EXPECTED_SHA256` in the `production-signing` environment. Missing or mismatched values fail the release workflow. Never put a production private key in the repository. See [docs/TRUST_MODEL.md](docs/TRUST_MODEL.md) and [docs/SIGNING_FORMAT.md](docs/SIGNING_FORMAT.md).
+Production release signing requires the protected Actions secrets `AEGIS_ED25519_PRIVATE_KEY` and `AEGIS_ED25519_EXPECTED_SHA256` in the `production-signing` environment. Missing or mismatched values fail the release workflow. The included `verify-release.py` checks the pinned signer identity and every listed artifact hash. Never put a production private key in the repository. See [docs/TRUST_MODEL.md](docs/TRUST_MODEL.md) and [docs/SIGNING_FORMAT.md](docs/SIGNING_FORMAT.md).

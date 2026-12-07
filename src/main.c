@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static void help(void){puts("AEGIS " AEGIS_VERSION "\nCommands:\n  info | version | self-test\n  keygen PRIVATE.pem PUBLIC.pem\n  cert-create PRIVATE.pem CERT.pem\n  cert-info CERT.pem\n  hash FILE\n  encrypt IN OUT PASSWORD | decrypt IN OUT PASSWORD\n  sign FILE PRIVATE.pem SIG | verify FILE PUBLIC.pem-or-CERT.pem SIG\n  inspect FILE | security-check FILE");}
+static void help(void){puts("AEGIS " AEGIS_VERSION "\nCommands:\n  info | version | self-test\n  keygen PRIVATE.pem PUBLIC.pem\n  cert-create PRIVATE.pem CERT.pem\n  cert-info CERT.pem\n  hash FILE\n  encrypt IN OUT PASSWORD | decrypt IN OUT PASSWORD\n  sign FILE PRIVATE.pem SIG | verify FILE PUBLIC.pem-or-CERT.pem SIG [EXPECTED_SHA256_FINGERPRINT]\n  inspect FILE | security-check FILE");}
 int main(int ac,char**av){
  const char*c=strrchr(av[0],'/');unsigned char*d=NULL,h[32];size_t n=0;int r=1,i,alias=0;
  c=c?c+1:av[0];
@@ -26,7 +26,7 @@ int main(int ac,char**av){
  else if(!strcmp(c,"decrypt")&&ac==5)r=aegis_decrypt_file(av[2],av[3],av[4])?1:0;
  else if(!strcmp(c,"inspect")&&((!alias&&ac==3)||(alias&&ac==2)))r=aegis_inspect_file(av[alias?1:2])?1:0;
  else if(!strcmp(c,"sign")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_sign_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
- else if(!strcmp(c,"verify")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_verify_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
+ else if(!strcmp(c,"verify")&&((!alias&&(ac==5||ac==6))||(alias&&(ac==4||ac==5))))r=(alias?(ac==5?aegis_verify_file_pinned(av[1],av[2],av[3],av[4]):aegis_verify_file(av[1],av[2],av[3])):(ac==6?aegis_verify_file_pinned(av[2],av[3],av[4],av[5]):aegis_verify_file(av[2],av[3],av[4])))?1:0;
  else if(!strcmp(c,"security-check")&&ac==3)r=aegis_security_check(av[2]);
  else{help();r=64;}
  if(r==1)fprintf(stderr,"AEGIS: operation failed\n");

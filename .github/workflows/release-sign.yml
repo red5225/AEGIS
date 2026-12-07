@@ -36,10 +36,18 @@ jobs:
         run: |
           mkdir -p release
           cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect release/
+          cp tools/verify-release.py release/
           openssl pkey -in "$KEYFILE" -pubout -out release/public-key.pem
           build/aegis cert-create "$KEYFILE" release/signing-cert.pem
           ACTUAL="$(build/aegis cert-info release/signing-cert.pem | sed -n '1p')"
           test "$ACTUAL" = "$(printf '%s' "$EXPECTED" | tr '[:upper:]' '[:lower:]')" || { echo "Production key fingerprint does not match configured identity" >&2; exit 1; }
+          cat > release/RELEASE-VERIFICATION.md <<'EOF'
+          # Release verification
+          Obtain the expected 64-character SHA-256 SubjectPublicKeyInfo fingerprint through an independent trusted channel.
+          From this directory run:
+          python3 verify-release.py --aegis ./aegis --fingerprint EXPECTED_FINGERPRINT
+          The verifier checks the self-signed certificate, the pinned identity, the AEGISSIG v1 manifest signature, manifest format/version/commit, exact artifact names, sizes, and SHA-256 hashes. Do not trust the fingerprint printed by the release itself as your trust anchor.
+          EOF
           python3 - <<'PY'
           import hashlib,json,os
           artifacts=[]
@@ -53,15 +61,7 @@ jobs:
             f.write(json.dumps(manifest,sort_keys=True,separators=(',',':'))+'\n')
           PY
           build/aegis sign release/manifest.json "$KEYFILE" release/manifest.sig
-          build/aegis verify release/manifest.json release/signing-cert.pem release/manifest.sig
-          cat > release/RELEASE-VERIFICATION.md <<'EOF'
-          # Release verification
-          1. Verify the signing certificate's SHA-256 public-key fingerprint against the independently distributed production fingerprint.
-          2. Run: aegis verify manifest.json signing-cert.pem manifest.sig
-          3. Recompute SHA-256 for each artifact listed in manifest.json and compare the lowercase hex digest and exact byte size.
-          4. Reject missing, extra, renamed, or mismatched release artifacts.
-          A self-signed certificate is not a CA trust chain. Fingerprint pinning out-of-band is mandatory.
-          EOF
+          python3 release/verify-release.py --aegis build/aegis --manifest release/manifest.json --certificate release/signing-cert.pem --signature release/manifest.sig --fingerprint "$EXPECTED" --artifacts release
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${{ inputs.tag }}" release/* --verify-tag
