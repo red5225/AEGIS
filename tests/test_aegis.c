@@ -3,12 +3,13 @@
 #include "aegis/certificate.h"
 #include "aegis/signing.h"
 #include "aegis/verification.h"
+#include "aegis/api.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 int main(void){
- unsigned char h[32];const unsigned char a[]="abc";FILE*f;char b[32]={0},fingerprint[65],pubfingerprint[65];size_t got;int ch;struct stat st;
+ unsigned char h[32],api_sig[64],nonce[16];const unsigned char a[]="abc";const unsigned char request[]="AEGIS-API/1\nGET\nexample.test\n/resource\n1700000000\nbody-sha256=demo\n";FILE*f;char b[32]={0},fingerprint[65],pubfingerprint[65];size_t got;int ch;struct stat st;size_t i;
  static const unsigned char e[32]={0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad};
  const char *files[]={"build/plain","build/recovered","build/wrong","build/tampered","build/data.aegis","build/test-private.pem","build/test-public.pem","build/test-cert.pem","build/test.sig","build/other-private.pem","build/other-public.pem","build/other-cert.pem","build/other-content"};
  size_t j;
@@ -38,6 +39,14 @@ int main(void){
  if(aegis_verify_file("build/plain","build/other-cert.pem","build/test.sig")==0)return 1;
  f=fopen("build/test.sig","r+b");if(!f)return 1;if(fseek(f,44,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,44,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig")==0)return 1;
- puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; matching fingerprints; pinned verification; wrong-key and signature tamper rejection");
+ for(i=0;i<sizeof(nonce);++i)nonce[i]=(unsigned char)(i+1U);
+ if(aegis_api_sign(request,sizeof(request)-1U,"build/test-private.pem",api_sig))return 1;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce)))return 1;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce))==0)return 1;
+ nonce[0]^=1U;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce)))return 1;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700001000U,60U,nonce,sizeof(nonce))==0)return 1;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,8U)==0)return 1;
+ puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; pinned signatures; API Ed25519 request signing; timestamp checks; process-local replay rejection");
  return 0;
 }
