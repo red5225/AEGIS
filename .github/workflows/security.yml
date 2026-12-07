@@ -14,4 +14,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y build-essential libssl-dev
       - run: make clean all test
       - name: Reject committed PEM private keys
-        run: '! grep -RIlE -- "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----" . --exclude-dir=.git'
+        shell: bash
+        run: |
+          if grep -RIlE --exclude-dir=.git -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' .; then
+            echo "Private key material found" >&2
+            exit 1
+          fi

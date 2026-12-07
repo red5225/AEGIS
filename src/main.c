@@ -10,4 +10,20 @@
 #include <stdlib.h>
 #include <string.h>
 static void help(void){puts("AEGIS " AEGIS_VERSION "\nCommands: info version self-test hash FILE encrypt IN OUT PASSWORD decrypt IN OUT PASSWORD inspect FILE sign FILE PRIVATE.pem SIG verify FILE PUBLIC.pem SIG security-check FILE");}
-int main(int ac,char**av){const char*c=strrchr(av[0],'/');unsigned char*d=NULL,h[32];size_t n=0;int r=1,i;c=c?c+1:av[0];if(!strcmp(c,"aegis-sign"))c="sign";else if(!strcmp(c,"aegis-verify"))c="verify";else if(!strcmp(c,"aegis-encrypt"))c="encrypt";else if(!strcmp(c,"aegis-inspect"))c="inspect";else c=ac>1?av[1]:"help";if(!strcmp(c,"help")||!strcmp(c,"--help")){help();return 0;}if(!strcmp(c,"info")||!strcmp(c,"version")){printf("AEGIS %s OpenSSL %s\n",AEGIS_VERSION,OpenSSL_version(OPENSSL_VERSION));return 0;}if(!strcmp(c,"self-test")){const unsigned char a[]="abc";if(aegis_sha256(a,3,h))return 1;puts("SHA-256 backend operational");return 0;}if(!strcmp(c,"hash")&&ac==3){if(!aegis_read_file(av[2],&d,&n)&&!aegis_sha256(d,n,h)){for(i=0;i<32;i++)printf("%02x",h[i]);puts("");r=0;}}else if(!strcmp(c,"encrypt")&&ac==5)r=aegis_encrypt_file(av[2],av[3],av[4])?1:0;else if(!strcmp(c,"decrypt")&&ac==5)r=aegis_decrypt_file(av[2],av[3],av[4])?1:0;else if(!strcmp(c,"inspect")&&ac==3)r=aegis_inspect_file(av[2])?1:0;else if(!strcmp(c,"sign")&&ac==5)r=aegis_sign_file(av[2],av[3],av[4])?1:0;else if(!strcmp(c,"verify")&&ac==5)r=aegis_verify_file(av[2],av[3],av[4])?1:0;else if(!strcmp(c,"security-check")&&ac==3)r=aegis_security_check(av[2]);else{help();r=64;}if(r==1)fprintf(stderr,"AEGIS: operation failed\n");free(d);return r;}
+int main(int ac,char**av){
+ const char*c=strrchr(av[0],'/');unsigned char*d=NULL,h[32];size_t n=0;int r=1,i,alias=0;
+ c=c?c+1:av[0];
+ if(!strcmp(c,"aegis-sign")){c="sign";alias=1;}else if(!strcmp(c,"aegis-verify")){c="verify";alias=1;}else if(!strcmp(c,"aegis-encrypt")){c="encrypt";alias=1;}else if(!strcmp(c,"aegis-inspect")){c="inspect";alias=1;}else c=ac>1?av[1]:"help";
+ if(!strcmp(c,"help")||!strcmp(c,"--help")){help();return 0;}
+ if(!strcmp(c,"info")||!strcmp(c,"version")){printf("AEGIS %s OpenSSL %s\n",AEGIS_VERSION,OpenSSL_version(OPENSSL_VERSION));return 0;}
+ if(!strcmp(c,"self-test")){const unsigned char a[]="abc";if(aegis_sha256(a,3,h))return 1;puts("SHA-256 backend operational");return 0;}
+ if(!strcmp(c,"hash")&&ac==3){if(!aegis_read_file(av[2],&d,&n)&&!aegis_sha256(d,n,h)){for(i=0;i<32;i++)printf("%02x",h[i]);puts("");r=0;}}
+ else if(!strcmp(c,"encrypt")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_encrypt_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
+ else if(!strcmp(c,"decrypt")&&ac==5)r=aegis_decrypt_file(av[2],av[3],av[4])?1:0;
+ else if(!strcmp(c,"inspect")&&((!alias&&ac==3)||(alias&&ac==2)))r=aegis_inspect_file(av[alias?1:2])?1:0;
+ else if(!strcmp(c,"sign")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_sign_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
+ else if(!strcmp(c,"verify")&&((!alias&&ac==5)||(alias&&ac==4)))r=aegis_verify_file(av[alias?1:2],av[alias?2:3],av[alias?3:4])?1:0;
+ else if(!strcmp(c,"security-check")&&ac==3)r=aegis_security_check(av[2]);
+ else{help();r=64;}
+ if(r==1)fprintf(stderr,"AEGIS: operation failed\n");free(d);return r;
+}
