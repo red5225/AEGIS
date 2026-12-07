@@ -40,13 +40,15 @@ int main(void){
  f=fopen("build/test.sig","r+b");if(!f)return 1;if(fseek(f,44,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,44,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_verify_file("build/plain","build/test-cert.pem","build/test.sig")==0)return 1;
  for(i=0;i<sizeof(nonce);++i)nonce[i]=(unsigned char)(i+1U);
- if(aegis_api_sign(request,sizeof(request)-1U,"build/test-private.pem",api_sig))return 1;
+ if(aegis_api_sign_request(request,sizeof(request)-1U,nonce,sizeof(nonce),"build/test-private.pem",api_sig))return 1;
  if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce)))return 1;
  if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce))==0)return 1;
  nonce[0]^=1U;
+ if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce))==0)return 1;
+ if(aegis_api_sign_request(request,sizeof(request)-1U,nonce,sizeof(nonce),"build/test-private.pem",api_sig))return 1;
  if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,sizeof(nonce)))return 1;
  if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700001000U,60U,nonce,sizeof(nonce))==0)return 1;
  if(aegis_api_verify_request(request,sizeof(request)-1U,api_sig,sizeof(api_sig),"build/test-public.pem",1700000000U,1700000000U,60U,nonce,8U)==0)return 1;
- puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; pinned signatures; API Ed25519 request signing; timestamp checks; process-local replay rejection");
+ puts("PASS SHA-256; AES-GCM; wrong-password/tamper rejection; Ed25519 keygen; 0600 private key; X.509 identity; pinned signatures; nonce-bound API signing; timestamp checks; process-local replay rejection");
  return 0;
 }
