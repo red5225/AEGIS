@@ -56,7 +56,9 @@ static int sign_bytes(const unsigned char*d,size_t n,const char*k,unsigned char 
  if(!d||!sig||load_private(k,&p))return -1;
  c=EVP_MD_CTX_new();
  if(c&&EVP_DigestSignInit(c,NULL,NULL,NULL,p)==1&&EVP_DigestSign(c,sig,&z,d,n)==1&&z==64)rc=0;
- if(c)EVP_MD_CTX_free(c);EVP_PKEY_free(p);return rc;
+ if(c)EVP_MD_CTX_free(c);
+ EVP_PKEY_free(p);
+ return rc;
 }
 int aegis_api_sign(const unsigned char*d,size_t n,const char*k,unsigned char sig[64]){
  return sign_bytes(d,n,k,sig);
