@@ -23,7 +23,7 @@ int main(void){
  f=fopen("build/recovered","rb");if(!f)return 1;got=fread(b,1,12,f);fclose(f);if(got!=12||memcmp(b,"test payload",12))return 1;
  f=fopen("build/other-content","wb");if(!f)return 1;if(fwrite("different data",1,14,f)!=14||fclose(f))return 1;
  if(aegis_encrypt_file("build/plain","build/metadata.aegis","pass")||aegis_encrypt_file("build/plain","build/version.aegis","pass"))return 1;
- f=fopen("build/metadata.aegis","r+b");if(!f)return 1;if(fseek(f,16,SEEK_SET)||fputc(0,f)==EOF){fclose(f);return 1;}fclose(f);
+ f=fopen("build/metadata.aegis","r+b");if(!f)return 1;if(fseek(f,18,SEEK_SET)||fputc(0,f)==EOF){fclose(f);return 1;}fclose(f);
  f=fopen("build/version.aegis","r+b");if(!f)return 1;if(fseek(f,9,SEEK_SET)||fputc(2,f)==EOF){fclose(f);return 1;}fclose(f);
  if(aegis_decrypt_file("build/metadata.aegis","build/tampered","pass")==0||aegis_decrypt_file("build/version.aegis","build/tampered","pass")==0)return 1;
  f=fopen("build/data.aegis","r+b");if(!f)return 1;if(fseek(f,56,SEEK_SET)){fclose(f);return 1;}ch=fgetc(f);if(ch==EOF||fseek(f,56,SEEK_SET)||fputc(ch^1,f)==EOF){fclose(f);return 1;}fclose(f);
