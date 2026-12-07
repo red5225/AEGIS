@@ -1,0 +1,52 @@
+name: Production signed release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production-signing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Require production signing key
+        env:
+          KEY: ${{ secrets.AEGIS_ED25519_PRIVATE_KEY }}
+        run: |
+          test -n "$KEY" || { echo "Missing AEGIS_ED25519_PRIVATE_KEY production secret"; exit 1; }
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.pem"
+          chmod 600 "$RUNNER_TEMP/key.pem"
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libssl-dev
+      - run: make clean all test
+      - name: Build release and sign manifest
+        env:
+          KEYFILE: ${{ runner.temp }}/key.pem
+        run: |
+          mkdir -p release
+          cp build/aegis build/aegis-sign build/aegis-verify build/aegis-encrypt build/aegis-inspect release/
+          openssl pkey -in "$KEYFILE" -pubout -out release/public-key.pem
+          python3 - <<'PY'
+          import hashlib,json,os
+          a=[]
+          for n in sorted(os.listdir('release')):
+            p='release/'+n
+            if os.path.isfile(p) and n not in ('manifest.json','manifest.sig'):
+              b=open(p,'rb').read(); a.append({'name':n,'sha256':hashlib.sha256(b).hexdigest(),'size':len(b)})
+          m={'format':'AEGIS-RELEASE','version':1,'commit':os.environ['GITHUB_SHA'],'artifacts':a}
+          open('release/manifest.json','w').write(json.dumps(m,sort_keys=True,separators=(',',':'))+'\n')
+          PY
+          build/aegis sign release/manifest.json "$KEYFILE" release/manifest.sig
+          build/aegis verify release/manifest.json release/public-key.pem release/manifest.sig
+          echo "Verify detached manifest signature and compare artifact hashes before use." > release/RELEASE-VERIFICATION.md
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" release/* --verify-tag
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.pem"
